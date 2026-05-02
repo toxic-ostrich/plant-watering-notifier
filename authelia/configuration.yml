@@ -1,0 +1,72 @@
+---
+# Authelia configuration for Plant Watering Notifier
+#
+# Secrets are set via environment variables in docker-compose.yml.
+# Authelia maps env vars to config keys automatically:
+#   AUTHELIA_JWT_SECRET          → jwt_secret
+#   AUTHELIA_SESSION_SECRET      → session.secret
+#   AUTHELIA_STORAGE_ENCRYPTION_KEY → storage.encryption_key
+
+server:
+  address: 'tcp://:9091'
+
+log:
+  level: info
+
+# Overridden by AUTHELIA_JWT_SECRET env var
+jwt_secret: insecure_placeholder_override_via_env
+
+totp:
+  issuer: garden.toxic-ostrich.nl
+
+authentication_backend:
+  file:
+    path: /config/users_database.yml
+    password:
+      algorithm: bcrypt
+      cost: 12
+
+access_control:
+  default_policy: one_factor
+  rules:
+    # Health endpoint — public
+    - domain: garden.toxic-ostrich.nl
+      resources:
+        - '^/api/health$'
+      policy: bypass
+
+    # Ntfy callbacks — public (HMAC-protected in app code)
+    - domain: garden.toxic-ostrich.nl
+      resources:
+        - '^/api/watering/.*'
+        - '^/api/plants/[0-9]+/water.*'
+      methods:
+        - POST
+      policy: bypass
+
+    # Everything else — require login
+    - domain: garden.toxic-ostrich.nl
+      policy: one_factor
+
+session:
+  name: authelia_session
+  # Overridden by AUTHELIA_SESSION_SECRET env var
+  secret: insecure_placeholder_override_via_env
+  cookies:
+    - domain: toxic-ostrich.nl
+      authelia_url: https://garden.toxic-ostrich.nl
+      default_redirection_url: https://garden.toxic-ostrich.nl
+
+  redis:
+    host: redis
+    port: 6379
+
+storage:
+  # Overridden by AUTHELIA_STORAGE_ENCRYPTION_KEY env var
+  encryption_key: insecure_placeholder_override_via_env_min20chars
+  local:
+    path: /config/db.sqlite3
+
+notifier:
+  filesystem:
+    filename: /config/notification.txt

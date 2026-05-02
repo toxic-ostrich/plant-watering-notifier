@@ -1,0 +1,29 @@
+{
+    email admin@toxic-ostrich.nl
+}
+
+garden.toxic-ostrich.nl {
+    # Ntfy callback endpoints — bypass auth, verify HMAC instead
+    @ntfy_callbacks {
+        path /api/watering/confirm-all
+        path /api/watering/skip
+        path /api/plants/*/water
+        query sig=*
+    }
+    handle @ntfy_callbacks {
+        reverse_proxy web:80
+    }
+
+    # Health check — no auth needed
+    handle /api/health {
+        reverse_proxy web:80
+    }
+
+    # Everything else goes through Authelia
+    forward_auth authelia:9091 {
+        uri /api/authz/forward-auth
+        copy_headers Remote-User Remote-Groups Remote-Name Remote-Email
+    }
+
+    reverse_proxy web:80
+}

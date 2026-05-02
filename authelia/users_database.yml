@@ -1,0 +1,16 @@
+---
+# To generate a password hash, run:
+#   docker run --rm authelia/authelia:latest authelia crypto hash generate argon2 --password 'YOUR_PASSWORD'
+#
+# Or use bcrypt:
+#   htpasswd -nbBC 12 "" 'YOUR_PASSWORD' | cut -d: -f2
+
+users:
+  admin:
+    displayname: "Garden Admin"
+    # Default password: "changeme" — CHANGE THIS before deploying!
+    # Generated with: authelia crypto hash generate bcrypt --password 'changeme'
+    password: "$2b$12$LJ3vMmxJET5dMhOepdnKL.DNfwzsBogSn1YhyHBqB3q5bKZvPqvmi"
+    email: admin@toxic-ostrich.nl
+    groups:
+      - admins

@@ -1,0 +1,79 @@
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-plantwater}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-plantwater}
+      POSTGRES_DB: ${POSTGRES_DB:-plantwater}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-plantwater}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  api:
+    build: ./backend
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-plantwater}:${POSTGRES_PASSWORD:-plantwater}@db:5432/${POSTGRES_DB:-plantwater}
+      GARDEN_LAT: ${GARDEN_LAT:-52.3676}
+      GARDEN_LON: ${GARDEN_LON:-4.9041}
+      NTFY_TOPIC: ${NTFY_TOPIC:-plant-watering-notifier}
+      NTFY_SERVER: ${NTFY_SERVER:-https://ntfy.sh}
+      OPENPLANTBOOK_CLIENT_ID: ${OPENPLANTBOOK_CLIENT_ID:-}
+      OPENPLANTBOOK_CLIENT_SECRET: ${OPENPLANTBOOK_CLIENT_SECRET:-}
+      SECRET_KEY: ${SECRET_KEY:-change_me}
+      DOMAIN: ${DOMAIN:-garden.toxic-ostrich.nl}
+      TIMEZONE: ${TIMEZONE:-Europe/Amsterdam}
+    env_file:
+      - .env
+
+  web:
+    build: ./frontend
+    restart: unless-stopped
+    depends_on:
+      - api
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - web
+      - authelia
+
+  authelia:
+    image: authelia/authelia:latest
+    restart: unless-stopped
+    volumes:
+      - ./authelia:/config:rw
+    environment:
+      AUTHELIA_JWT_SECRET: ${AUTHELIA_JWT_SECRET:-change_me_jwt_secret}
+      AUTHELIA_SESSION_SECRET: ${AUTHELIA_SESSION_SECRET:-change_me_session_secret}
+      AUTHELIA_STORAGE_ENCRYPTION_KEY: ${AUTHELIA_STORAGE_ENCRYPTION_KEY:-change_me_encryption_key_min_20_chars}
+    depends_on:
+      - redis
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    volumes:
+      - redis_data:/data
+
+volumes:
+  pgdata:
+  caddy_data:
+  caddy_config:
+  redis_data:
